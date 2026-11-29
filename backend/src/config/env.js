@@ -21,6 +21,10 @@ const envSchema = z.object({
   COOKIE_DOMAIN: z.string().optional().default(''),
   GEMINI_API_KEY: z.string().optional().default(''),
   GEMINI_MODEL: z.string().min(1).default('gemini-3.5-flash'),
+  GEMINI_FALLBACK_MODELS: z
+    .string()
+    .optional()
+    .default('gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-4-hydrogen'),
   CLOUDINARY_CLOUD_NAME: z.string().optional().default(''),
   CLOUDINARY_API_KEY: z.string().optional().default(''),
   CLOUDINARY_API_SECRET: z.string().optional().default(''),

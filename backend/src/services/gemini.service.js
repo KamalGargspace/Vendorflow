@@ -111,25 +111,112 @@ export function parseAndValidateGeminiResponse(rawText) {
   return geminiAnalysisSchema.parse(parsedJson);
 }
 
+const DEFAULT_FALLBACK_MODELS = [
+  'gemini-3.5-flash',
+  'gemini-3.5-flash-lite',
+  'gemini-3.1-flash-lite',
+  'gemini-4-hydrogen',
+];
+
+const PER_MODEL_MAX_TIMEOUT_MS = 12000;
+
 /**
- * Call Gemini API with timeout, redaction, prompt-injection hardening, and Zod validation.
+ * Build an ordered, deduplicated list of Gemini models to try (primary first, then fallbacks).
+ */
+export function getCandidateGeminiModels(env = getEnv()) {
+  const configuredFallbacks = String(env.GEMINI_FALLBACK_MODELS || '')
+    .split(',')
+    .map((m) => m.trim())
+    .filter(Boolean);
+
+  const combined = [
+    env.GEMINI_MODEL?.trim(),
+    ...configuredFallbacks,
+    ...DEFAULT_FALLBACK_MODELS,
+  ].filter(Boolean);
+
+  return [...new Set(combined)].slice(0, 4);
+}
+
+/**
+ * Classify a Gemini SDK error into a safe user-facing reason and whether fallback should continue.
+ */
+function classifyGeminiError(err, modelName, timeoutMs) {
+  const rawMsg = String(err?.message || 'Unknown Gemini error');
+  const status = err?.status ?? err?.code ?? null;
+  const msgUpper = rawMsg.toUpperCase();
+
+  const isTimeout = rawMsg === 'GEMINI_TIMEOUT';
+  const isRateLimit =
+    status === 429 ||
+    rawMsg.includes('429') ||
+    rawMsg.toLowerCase().includes('rate') ||
+    msgUpper.includes('RESOURCE_EXHAUSTED');
+  const isUnavailable =
+    status === 503 ||
+    rawMsg.includes('503') ||
+    msgUpper.includes('UNAVAILABLE') ||
+    rawMsg.toLowerCase().includes('high demand');
+  const isModelNotFound =
+    status === 404 ||
+    rawMsg.includes('404') ||
+    msgUpper.includes('NOT_FOUND');
+  const isAuthError =
+    status === 401 ||
+    status === 403 ||
+    msgUpper.includes('API_KEY_INVALID') ||
+    msgUpper.includes('PERMISSION_DENIED');
+
+  const safeReason = isTimeout
+    ? `Gemini analysis timed out after ${timeoutMs}ms`
+    : isRateLimit
+      ? 'Gemini API rate limit exceeded; try again shortly'
+      : isUnavailable
+        ? `Gemini model (${modelName}) is temporarily unavailable due to high demand; try again shortly`
+        : isModelNotFound
+          ? `Configured Gemini model (${modelName}) was not found or is no longer available`
+          : isAuthError
+            ? 'Gemini API authentication failed; verify GEMINI_API_KEY'
+            : err instanceof z.ZodError || err instanceof SyntaxError
+              ? 'Gemini returned an invalid structured response'
+              : 'Gemini API request failed';
+
+  const redactedDetail = rawMsg
+    .replace(/([?&]key=)[^&\s]+/gi, '$1[REDACTED]')
+    .replace(/AQ\.[A-Za-z0-9_-]+/g, '[REDACTED]')
+    .replace(/AIza[A-Za-z0-9_-]+/g, '[REDACTED]')
+    .slice(0, 300);
+
+  return {
+    status,
+    safeReason,
+    redactedDetail,
+    shouldRetryNextModel: !isAuthError,
+  };
+}
+
+/**
+ * Call Gemini API with automatic multi-model fallback, timeout budget, redaction,
+ * prompt-injection hardening, and Zod validation.
  * Never fabricates an AI response when unavailable or failing.
  */
 export async function analyzeVendorWithGemini({
   vendor,
   documents,
   validationResults,
-  timeoutMs = 25000,
+  timeoutMs = 30000,
   clientOverride = null,
 }) {
   const env = getEnv();
   const apiKey = env.GEMINI_API_KEY?.trim();
+  const candidateModels = getCandidateGeminiModels(env);
+  const primaryModel = candidateModels[0] || env.GEMINI_MODEL;
 
   if (!apiKey && !clientOverride) {
     return {
       available: false,
       status: 'unavailable',
-      model: env.GEMINI_MODEL,
+      model: primaryModel,
       errorMessage: 'GEMINI_API_KEY is not configured; AI review stage skipped.',
       analysis: null,
     };
@@ -151,94 +238,95 @@ export async function analyzeVendorWithGemini({
     'Provide riskLevel, concise findings, missingInformation, recommendedAction, a clear explanation, and a polite followUpMessage for the vendor if any items need clarification or upload.',
   ].join('\n\n');
 
-  try {
-    const ai = clientOverride || new GoogleGenAI({ apiKey });
+  const ai = clientOverride || new GoogleGenAI({ apiKey });
+  const deadline = Date.now() + timeoutMs;
+  const failures = [];
 
-    const generationPromise = ai.models.generateContent({
-      model: env.GEMINI_MODEL,
-      contents: userPrompt,
-      config: {
-        systemInstruction,
-        responseMimeType: 'application/json',
-        responseSchema: GEMINI_RESPONSE_JSON_SCHEMA,
-        temperature: 0.15,
-      },
-    });
+  for (const modelName of candidateModels) {
+    const remainingMs = deadline - Date.now();
+    if (remainingMs <= 200) {
+      failures.push({
+        model: modelName,
+        safeReason: `Gemini analysis timed out after ${timeoutMs}ms`,
+      });
+      break;
+    }
 
-    const timeoutPromise = new Promise((_, reject) => {
-      const timer = setTimeout(() => reject(new Error('GEMINI_TIMEOUT')), timeoutMs);
-      if (typeof timer.unref === 'function') timer.unref();
-    });
+    const attemptTimeoutMs =
+      candidateModels.length > 1
+        ? Math.min(remainingMs, PER_MODEL_MAX_TIMEOUT_MS)
+        : remainingMs;
 
-    const response = await Promise.race([generationPromise, timeoutPromise]);
-    const analysis = parseAndValidateGeminiResponse(response?.text);
+    let timer;
+    try {
+      const generationPromise = ai.models.generateContent({
+        model: modelName,
+        contents: userPrompt,
+        config: {
+          systemInstruction,
+          responseMimeType: 'application/json',
+          responseSchema: GEMINI_RESPONSE_JSON_SCHEMA,
+          temperature: 0.15,
+        },
+      });
 
-    return {
-      available: true,
-      status: 'completed',
-      model: env.GEMINI_MODEL,
-      errorMessage: '',
-      analysis,
-    };
-  } catch (err) {
-    const rawMsg = String(err?.message || 'Unknown Gemini error');
-    const status = err?.status ?? err?.code ?? null;
-    const msgUpper = rawMsg.toUpperCase();
+      const timeoutPromise = new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('GEMINI_TIMEOUT')), attemptTimeoutMs);
+        if (typeof timer.unref === 'function') timer.unref();
+      });
 
-    const isTimeout = rawMsg === 'GEMINI_TIMEOUT';
-    const isRateLimit =
-      status === 429 ||
-      rawMsg.includes('429') ||
-      rawMsg.toLowerCase().includes('rate') ||
-      msgUpper.includes('RESOURCE_EXHAUSTED');
-    const isUnavailable =
-      status === 503 ||
-      rawMsg.includes('503') ||
-      msgUpper.includes('UNAVAILABLE') ||
-      rawMsg.toLowerCase().includes('high demand');
-    const isModelNotFound =
-      status === 404 ||
-      rawMsg.includes('404') ||
-      msgUpper.includes('NOT_FOUND');
-    const isAuthError =
-      status === 401 ||
-      status === 403 ||
-      msgUpper.includes('API_KEY_INVALID') ||
-      msgUpper.includes('PERMISSION_DENIED');
+      const response = await Promise.race([generationPromise, timeoutPromise]);
+      clearTimeout(timer);
+      const analysis = parseAndValidateGeminiResponse(response?.text);
 
-    const safeReason = isTimeout
-      ? `Gemini analysis timed out after ${timeoutMs}ms`
-      : isRateLimit
-        ? 'Gemini API rate limit exceeded; try again shortly'
-        : isUnavailable
-          ? `Gemini model (${env.GEMINI_MODEL}) is temporarily unavailable due to high demand; try again shortly`
-          : isModelNotFound
-            ? `Configured Gemini model (${env.GEMINI_MODEL}) was not found or is no longer available`
-            : isAuthError
-              ? 'Gemini API authentication failed; verify GEMINI_API_KEY'
-              : err instanceof z.ZodError || err instanceof SyntaxError
-                ? 'Gemini returned an invalid structured response'
-                : 'Gemini API request failed';
+      if (failures.length > 0) {
+        logger.info('Gemini fallback model succeeded', {
+          model: modelName,
+          failedModels: failures.map((f) => f.model),
+        });
+      }
 
-    const redactedDetail = rawMsg
-      .replace(/([?&]key=)[^&\s]+/gi, '$1[REDACTED]')
-      .replace(/AQ\.[A-Za-z0-9_-]+/g, '[REDACTED]')
-      .replace(/AIza[A-Za-z0-9_-]+/g, '[REDACTED]')
-      .slice(0, 300);
+      return {
+        available: true,
+        status: 'completed',
+        model: modelName,
+        errorMessage: '',
+        analysis,
+      };
+    } catch (err) {
+      clearTimeout(timer);
+      const classified = classifyGeminiError(err, modelName, attemptTimeoutMs);
 
-    logger.warn('Gemini analysis unavailable/failed', {
-      reason: safeReason,
-      model: env.GEMINI_MODEL,
-      status,
-      detail: redactedDetail,
-    });
+      logger.warn('Gemini model attempt failed', {
+        reason: classified.safeReason,
+        model: modelName,
+        status: classified.status,
+        detail: classified.redactedDetail,
+      });
 
-    return {
-      available: false,
-      status: 'failed',
-      model: env.GEMINI_MODEL,
-      errorMessage: safeReason,
-      analysis: null,
-    };
+      failures.push({
+        model: modelName,
+        safeReason: classified.safeReason,
+      });
+
+      if (!classified.shouldRetryNextModel) {
+        break;
+      }
+    }
   }
+
+  const lastFailure = failures[failures.length - 1];
+  const attemptedModels = failures.map((f) => f.model);
+  const errorMessage =
+    failures.length <= 1
+      ? lastFailure?.safeReason || 'Gemini API request failed'
+      : `All Gemini models failed (${attemptedModels.join(', ')}): ${lastFailure.safeReason}`;
+
+  return {
+    available: false,
+    status: 'failed',
+    model: primaryModel,
+    errorMessage,
+    analysis: null,
+  };
 }

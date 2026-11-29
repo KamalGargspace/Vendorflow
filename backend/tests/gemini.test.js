@@ -157,6 +157,72 @@ describe('Gemini Integration & Response Validation', () => {
     });
     expect(unavailableRes.available).toBe(false);
     expect(unavailableRes.status).toBe('failed');
+    expect(unavailableRes.errorMessage).toContain('All Gemini models failed');
     expect(unavailableRes.errorMessage).toContain('high demand');
+  });
+
+  it('falls back to secondary Gemini models when the primary model is unavailable', async () => {
+    const attemptedModels = [];
+    const fallbackClient = {
+      models: {
+        generateContent: async ({ model }) => {
+          attemptedModels.push(model);
+          if (model === 'gemini-3.5-flash') {
+            const err = new Error('503 UNAVAILABLE: high demand');
+            err.status = 503;
+            throw err;
+          }
+          return {
+            text: JSON.stringify({
+              riskLevel: 'low',
+              findings: ['All checks passed via fallback model'],
+              missingInformation: [],
+              recommendedAction: 'approve',
+              explanation: 'Fallback Gemini model successfully reviewed sanitized vendor data.',
+              followUpMessage: '',
+            }),
+          };
+        },
+      },
+    };
+
+    const res = await analyzeVendorWithGemini({
+      vendor: sampleVendor,
+      documents: [],
+      validationResults: sampleValidation,
+      clientOverride: fallbackClient,
+    });
+
+    expect(res.available).toBe(true);
+    expect(res.status).toBe('completed');
+    expect(attemptedModels).toEqual(['gemini-3.5-flash', 'gemini-3.5-flash-lite']);
+    expect(res.model).toBe('gemini-3.5-flash-lite');
+    expect(res.analysis.recommendedAction).toBe('approve');
+  });
+
+  it('does not retry fallback models on API key authentication errors', async () => {
+    const attemptedModels = [];
+    const authFailClient = {
+      models: {
+        generateContent: async ({ model }) => {
+          attemptedModels.push(model);
+          const err = new Error('403 PERMISSION_DENIED: API_KEY_INVALID');
+          err.status = 403;
+          throw err;
+        },
+      },
+    };
+
+    const res = await analyzeVendorWithGemini({
+      vendor: sampleVendor,
+      documents: [],
+      validationResults: sampleValidation,
+      clientOverride: authFailClient,
+    });
+
+    expect(res.available).toBe(false);
+    expect(res.status).toBe('failed');
+    expect(attemptedModels).toEqual(['gemini-3.5-flash']);
+    expect(res.errorMessage).toContain('authentication failed');
   });
 });

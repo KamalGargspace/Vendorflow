@@ -40,5 +40,5 @@ Gemini provides advisory risk indicators, findings, and explanations, **but dete
 
 ### AI Failure & Guardrail Guarantees
 - **No override**: Gemini cannot approve a vendor that failed deterministic checks, and cannot reject a vendor solely on AI opinion when all deterministic checks passed.
-- **No fabricated AI output**: If `GEMINI_API_KEY` is missing, times out (`15s`), hits a rate limit, or returns invalid JSON, Stage 7 is marked `unavailable` or `failed` with an explicit explanation, and the deterministic workflow still completes.
+- **No fabricated AI output**: If `GEMINI_API_KEY` is missing, or if the configured Gemini model and all fallback models fail/time out, hit rate limits, or return invalid JSON, Stage 7 is marked `unavailable` or `failed` with an explicit explanation, and the deterministic workflow still completes.
 - **Prompt redaction & untrusted data hardening**: Bank account numbers and full Tax IDs are masked/omitted from Gemini prompts, and uploaded document filenames are explicitly marked as untrusted data.
