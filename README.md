@@ -1,8 +1,47 @@
 # VendorFlow — AI-Powered Vendor Onboarding System
 
-VendorFlow is a full-stack MERN (MongoDB, Express, React, Node.js) vendor onboarding and procurement compliance application built with JavaScript (`.js` / `.jsx`). It pairs deterministic backend validation rules with Google Gemini structured AI compliance reviews, Google Identity Services authentication, private Cloudinary document storage, and strict per-user data isolation.
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Render-2563eb?style=flat-square)](https://vendorflow-frontend-2xuc.onrender.com)
+[![Stack](https://img.shields.io/badge/Stack-MERN%20%2B%20Gemini%20AI-0f172a?style=flat-square)](#technology-stack)
+[![License](https://img.shields.io/badge/Auth-Google%20Identity%20%2B%20JWT-16a34a?style=flat-square)](#key-features)
+
+VendorFlow is a full-stack **MERN** (MongoDB, Express, React, Node.js) vendor onboarding and procurement compliance application built with JavaScript (`.js` / `.jsx`). It pairs **deterministic backend validation rules** with **Google Gemini structured AI compliance reviews** (with automatic multi-model fallback), Google Identity Services authentication, private Cloudinary document storage, and strict per-user workspace isolation.
 
 **Live Demo:** [https://vendorflow-frontend-2xuc.onrender.com](https://vendorflow-frontend-2xuc.onrender.com)
+
+---
+
+## Screenshots
+
+### Procurement Dashboard
+KPI cards, status distribution chart, recent workflow runs, and workspace audit activity.
+
+![Procurement Dashboard](docs/images/dashboard.jpg)
+
+### Vendors Directory
+Searchable, filterable vendor applications with deterministic approval status and risk badges.
+
+![Vendors Directory](docs/images/vendors.png)
+
+### Workflow Runs History
+Execution and decision tracking across every 13-stage onboarding run.
+
+![Workflow Runs](docs/images/workflow-runs.png)
+
+---
+
+## How the Onboarding Pipeline Works
+
+Every vendor submission runs synchronously through a **13-stage backend pipeline** persisted in MongoDB (`WorkflowRun` + `AuditLog`), ensuring deterministic rules always govern final approval while Gemini provides structured risk commentary:
+
+```mermaid
+flowchart LR
+    A["1. Receive Submission"] --> B["2–6. Deterministic Checks<br/>(Fields, Tax ID, Docs, Bank Match, Duplicates)"]
+    B --> C["7. Gemini AI Review<br/>(Sanitized Payload + Multi-Model Fallback)"]
+    C --> D["8. Decision Engine<br/>(Approved / Pending / Rejected)"]
+    D --> E["9–13. Persist Results, Explanation,<br/>Follow-Up & Audit Log"]
+```
+
+For full stage-by-stage details and decision matrix rules, see [docs/workflow.md](docs/workflow.md).
 
 ---
 
@@ -13,13 +52,15 @@ VendorFlow is a full-stack MERN (MongoDB, Express, React, Node.js) vendor onboar
 - **13-Stage Backend Onboarding Workflow**: Executes synchronously on the backend, persisting stage timestamps, summaries, and results in MongoDB (`WorkflowRun`) alongside an immutable `AuditLog`.
 - **Deterministic Business Rules**:
   - Required field & email validation
-  - Country-specific Tax ID format checks (`US`, `IN`, `GB`/`UK`, `DE`, `FR`, `CA`, `SG`, `AU`, plus generic fallback)
+  - Country-specific Tax ID format checks (`US`, `IN`, `GB`/`UK`, `DE`, `FR`, `CA`, `SG`, `AU`, plus generic fallback) and dummy/blacklisted pattern detection
   - Required document checklist verification
-  - Legal company name vs. bank account holder name matching
+  - Legal company name vs. bank account holder name similarity matching
   - Duplicate vendor detection per user workspace
-- **Gemini AI Structured Review (`@google/genai`)**: Redacts sensitive bank account numbers and full Tax IDs before requesting JSON output, validates responses with Zod, and gracefully completes deterministic checks if Gemini is unavailable or fails.
-- **Private Document Storage**: Uses Multer (PDF, PNG, JPEG validation + magic-byte signature verification) with private Cloudinary uploads and short-lived signed access URLs (plus a development-only local storage fallback).
-- **Procurement SaaS Interface**: Responsive light-theme React dashboard with KPI cards, Recharts status distribution chart, searchable/filterable/paginated vendor table, multi-section onboarding form with demo presets, and live stage timeline.
+- **Gemini AI Structured Review with Multi-Model Fallback (`@google/genai`)**:
+  - Redacts sensitive bank account numbers and full Tax IDs before requesting schema-enforced JSON output validated by Zod.
+  - Automatically routes across fallback models (`gemini-3.5-flash` → `gemini-3.5-flash-lite` → `gemini-3.1-flash-lite` → `gemini-4-hydrogen`) on high-demand (`503`), rate-limit (`429`), or timeout errors, while gracefully completing deterministic checks if all models are unavailable.
+- **Private Document Storage**: Uses Multer (PDF, PNG, JPEG validation + magic-byte signature verification) with private Cloudinary uploads (`type: 'authenticated'`) and short-lived signed access URLs (plus a development-only local storage fallback).
+- **Procurement SaaS Interface**: Responsive light-theme React dashboard with KPI cards, Recharts status distribution chart, searchable/filterable/paginated vendor table, multi-section onboarding form with one-click demo presets, and live stage timeline.
 
 ---
 
@@ -65,6 +106,7 @@ vendorflow/
 │   ├── .env.example
 │   └── package.json
 ├── docs/
+│   ├── images/              # UI screenshots embedded in README
 │   └── workflow.md          # Onboarding stages & deterministic decision rules
 ├── .gitignore
 ├── .prettierrc
@@ -79,7 +121,7 @@ vendorflow/
 - **MongoDB Atlas** cluster (or MongoDB connection string)
 - **Google Cloud Project** with Web OAuth Client ID
 - **Google AI Studio** API key (for Gemini review)
-- **Cloudinary** account (optional in development; falls back to local dev storage)
+- **Cloudinary** account (optional in development; required when `NODE_ENV=production`)
 
 ---
 
@@ -105,6 +147,7 @@ vendorflow/
    - `JWT_SECRET=` a strong random 32+ character string
    - `GEMINI_API_KEY=` your Gemini API key
    - `GEMINI_MODEL=gemini-3.5-flash`
+   - `GEMINI_FALLBACK_MODELS=gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-4-hydrogen` (optional)
    - `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` (optional in development; required in production)
 
 4. Configure `frontend/.env`:
@@ -125,7 +168,7 @@ vendorflow/
 ### MongoDB Atlas
 1. Create a cluster in [MongoDB Atlas](https://cloud.mongodb.com/).
 2. Under **Database Access**, create a database user with read/write permissions.
-3. Under **Network Access**, allow your current IP address (or `0.0.0.0/0` for development).
+3. Under **Network Access**, allow your current IP address (or `0.0.0.0/0` for cloud hosts like Render).
 4. Click **Connect → Drivers and Client Libraries → Node.js**, copy the `mongodb+srv://...` URI, insert your password and `/vendorflow` database name, and set `MONGODB_URI` in `backend/.env`.
 
 ### Gemini API
@@ -184,11 +227,17 @@ You can demonstrate all four core scenarios immediately in two ways:
 
 ---
 
-## Deployment Notes
+## Deployment Notes (Render / Cloud Hosts)
 
-- Set `NODE_ENV=production`, `CLIENT_URL=https://your-frontend-domain`, and configure all Cloudinary credentials in your backend host (Render, Railway, Fly.io, etc.).
-- Add your production frontend domain to Google Cloud OAuth **Authorized JavaScript origins**.
-- Ensure `COOKIE_DOMAIN` is configured appropriately if serving frontend and API on subdomains of the same root domain; cross-domain deployments use `SameSite=None; Secure` cookies over HTTPS.
+- **Backend**:
+  - Set `NODE_ENV=production` (required so session cookies use `SameSite=None; Secure` across frontend/backend origins).
+  - Set `CLIENT_URL=https://your-frontend-domain` (no trailing slash) and configure all Cloudinary credentials.
+  - Leave `COOKIE_DOMAIN` unset when hosting on `*.onrender.com` (browsers reject cookies scoped to public suffixes like `.onrender.com`).
+  - Omit `PORT` on Render so Render's assigned port is used automatically.
+- **Frontend (Static Site / SPA)**:
+  - Set `VITE_API_URL=https://your-backend-domain/api` and `VITE_GOOGLE_CLIENT_ID`.
+  - Add an SPA rewrite rule (`/*` → `/index.html`, Action: `Rewrite`) so direct page refreshes on routes like `/vendors/:id` or `/workflow-runs/:id` load the React app instead of returning `Not Found`.
+- **Google OAuth**: Add your production frontend origin to **Authorized JavaScript origins** in Google Cloud Console.
 
 ---
 
