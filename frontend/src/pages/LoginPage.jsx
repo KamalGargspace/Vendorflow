@@ -1,0 +1,159 @@
+import { useEffect, useRef, useState } from 'react';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { ShieldCheck, Lock, CheckCircle2, Sparkles, AlertCircle } from 'lucide-react';
+import { useAuth } from '../hooks/useAuth.js';
+import { LoadingState } from '../components/shared/LoadingState.jsx';
+
+export function LoginPage() {
+  const { isAuthenticated, isLoading, signInWithGoogleToken } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const googleButtonRef = useRef(null);
+  const [authError, setAuthError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+  const from = location.state?.from?.pathname || '/dashboard';
+
+  useEffect(() => {
+    if (!clientId || isAuthenticated || isLoading) return;
+
+    let cancelled = false;
+    let pollTimer = null;
+
+    function initGoogleButton() {
+      if (cancelled || !window.google?.accounts?.id || !googleButtonRef.current) {
+        return false;
+      }
+
+      window.google.accounts.id.initialize({
+        client_id: clientId,
+        callback: async (response) => {
+          if (!response?.credential) {
+            setAuthError('Google did not return a valid credential token.');
+            return;
+          }
+          setAuthError('');
+          setIsSubmitting(true);
+          try {
+            await signInWithGoogleToken(response.credential);
+            navigate(from, { replace: true });
+          } catch (err) {
+            setAuthError(err.message || 'Google sign-in failed. Please try again.');
+          } finally {
+            setIsSubmitting(false);
+          }
+        },
+      });
+
+      googleButtonRef.current.innerHTML = '';
+      window.google.accounts.id.renderButton(googleButtonRef.current, {
+        theme: 'outline',
+        size: 'large',
+        text: 'continue_with',
+        shape: 'rectangular',
+        width: 320,
+      });
+      return true;
+    }
+
+    if (!initGoogleButton()) {
+      pollTimer = setInterval(() => {
+        if (initGoogleButton()) {
+          clearInterval(pollTimer);
+        }
+      }, 250);
+    }
+
+    return () => {
+      cancelled = true;
+      if (pollTimer) clearInterval(pollTimer);
+    };
+  }, [clientId, isAuthenticated, isLoading, signInWithGoogleToken, navigate, from]);
+
+  if (isLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
+        <div className="w-full max-w-sm">
+          <LoadingState message="Checking authentication status..." />
+        </div>
+      </div>
+    );
+  }
+
+  if (isAuthenticated) {
+    return <Navigate to={from} replace />;
+  }
+
+  return (
+    <div className="flex min-h-screen flex-col justify-center bg-slate-50 px-4 py-12 sm:px-6 lg:px-8">
+      <div className="mx-auto w-full max-w-md">
+        <div className="mb-8 flex flex-col items-center text-center">
+          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm">
+            <ShieldCheck className="h-6 w-6" />
+          </div>
+          <h1 className="mt-4 text-2xl font-bold tracking-tight text-slate-900">
+            Sign in to VendorFlow
+          </h1>
+          <p className="mt-1.5 text-sm text-slate-500">
+            AI-powered procurement compliance and vendor onboarding workspace
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
+          <div className="space-y-4">
+            <h2 className="text-base font-semibold text-slate-900">Procurement Team Access</h2>
+            <p className="text-sm text-slate-500">
+              Sign in with your Google account to manage your private vendor onboarding records,
+              supporting documents, and workflow audit trails.
+            </p>
+
+            {!clientId ? (
+              <div className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-800">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <div>
+                  <p className="font-semibold">VITE_GOOGLE_CLIENT_ID is not configured</p>
+                  <p className="mt-0.5">
+                    Add your Google Web OAuth Client ID to <code>frontend/.env</code> and restart
+                    the frontend dev server.
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-col items-center pt-2">
+                <div ref={googleButtonRef} className="min-h-[44px]" />
+                {isSubmitting ? (
+                  <p className="mt-3 text-xs font-medium text-blue-600">
+                    Verifying Google credentials...
+                  </p>
+                ) : null}
+              </div>
+            )}
+
+            {authError ? (
+              <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{authError}</span>
+              </div>
+            ) : null}
+          </div>
+
+          <div className="mt-8 space-y-3 border-t border-slate-100 pt-6 text-xs text-slate-500">
+            <div className="flex items-center gap-2">
+              <Lock className="h-3.5 w-3.5 text-slate-400" />
+              <span>Session stored securely in an HTTP-only signed cookie</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="h-3.5 w-3.5 text-slate-400" />
+              <span>Strict per-user data isolation across vendors and documents</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Sparkles className="h-3.5 w-3.5 text-slate-400" />
+              <span>Deterministic validation rules paired with Gemini compliance review</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
