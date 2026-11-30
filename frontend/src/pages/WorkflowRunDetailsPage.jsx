@@ -36,20 +36,20 @@ export function WorkflowRunDetailsPage() {
         <div>
           <Link
             to="/workflow-runs"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-900"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Back to Workflow Runs
           </Link>
           <div className="mt-2 flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
               Workflow Run #{run.id.slice(-8)}
             </h1>
             <StatusBadge value={run.status} />
             {outputStatus ? <StatusBadge value={outputStatus} /> : null}
             {outputRisk ? <StatusBadge value={outputRisk} /> : null}
           </div>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             Started {formatDateTime(run.startedAt)}
             {run.completedAt ? ` • Completed ${formatDateTime(run.completedAt)}` : ''}
           </p>
@@ -72,7 +72,7 @@ export function WorkflowRunDetailsPage() {
       </div>
 
       {run.errorMessage ? (
-        <div className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+        <div className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <div>
             <p className="font-semibold">Workflow Execution Error</p>
@@ -84,11 +84,13 @@ export function WorkflowRunDetailsPage() {
       <div className="grid gap-4 sm:grid-cols-3">
         <Card>
           <CardContent className="pt-5">
-            <p className="text-xs font-medium uppercase tracking-wider text-slate-400">Vendor</p>
-            <p className="mt-1.5 text-base font-semibold text-slate-900">
+            <p className="text-xs font-medium uppercase tracking-wider text-slate-400 dark:text-slate-500">
+              Vendor
+            </p>
+            <p className="mt-1.5 text-base font-semibold text-slate-900 dark:text-slate-100">
               {run.vendor?.companyName || run.inputSummary?.companyName || 'Vendor'}
             </p>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               Country: {run.vendor?.country || run.inputSummary?.country || '—'}
             </p>
           </CardContent>
@@ -96,25 +98,27 @@ export function WorkflowRunDetailsPage() {
 
         <Card>
           <CardContent className="pt-5">
-            <p className="text-xs font-medium uppercase tracking-wider text-slate-400">
+            <p className="text-xs font-medium uppercase tracking-wider text-slate-400 dark:text-slate-500">
               Current / Last Stage
             </p>
-            <p className="mt-1.5 text-base font-semibold text-slate-900">
+            <p className="mt-1.5 text-base font-semibold text-slate-900 dark:text-slate-100">
               {run.currentStage || '—'}
             </p>
-            <p className="text-xs text-slate-500">{run.stages?.length || 0} stages total</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {run.stages?.length || 0} stages total
+            </p>
           </CardContent>
         </Card>
 
         <Card>
           <CardContent className="pt-5">
-            <p className="text-xs font-medium uppercase tracking-wider text-slate-400">
+            <p className="text-xs font-medium uppercase tracking-wider text-slate-400 dark:text-slate-500">
               Input Summary
             </p>
-            <p className="mt-1.5 text-base font-semibold text-slate-900">
+            <p className="mt-1.5 text-base font-semibold text-slate-900 dark:text-slate-100">
               {run.inputSummary?.documentCount ?? 0} uploaded document(s)
             </p>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               {run.inputSummary?.requiredDocumentsCount ?? 0} required by policy
             </p>
           </CardContent>

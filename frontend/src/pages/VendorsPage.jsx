@@ -33,8 +33,10 @@ export function VendorsPage() {
       header: 'Company Name',
       render: (row) => (
         <div>
-          <p className="font-medium text-slate-900">{row.companyName}</p>
-          <p className="text-xs text-slate-500">{row.contactEmail || 'No contact email'}</p>
+          <p className="font-medium text-slate-900 dark:text-slate-100">{row.companyName}</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            {row.contactEmail || 'No contact email'}
+          </p>
         </div>
       ),
     },
@@ -42,7 +44,7 @@ export function VendorsPage() {
       key: 'country',
       header: 'Country',
       render: (row) => (
-        <span className="inline-flex rounded border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-xs font-medium text-slate-700">
+        <span className="inline-flex rounded border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
           {row.country}
         </span>
       ),
@@ -50,7 +52,9 @@ export function VendorsPage() {
     {
       key: 'createdAt',
       header: 'Submission Date',
-      render: (row) => <span className="text-slate-600">{formatDate(row.createdAt)}</span>,
+      render: (row) => (
+        <span className="text-slate-600 dark:text-slate-300">{formatDate(row.createdAt)}</span>
+      ),
     },
     {
       key: 'status',
@@ -68,8 +72,10 @@ export function VendorsPage() {
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Vendors</h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+            Vendors
+          </h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             Search, filter, and review vendor onboarding applications in your workspace.
           </p>
         </div>
@@ -81,9 +87,9 @@ export function VendorsPage() {
         </Link>
       </div>
 
-      <div className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-12">
+      <div className="grid gap-3 rounded-xl border border-slate-200/90 bg-white p-4 shadow-sm sm:grid-cols-12 dark:border-slate-800/80 dark:bg-slate-900/90 dark:shadow-none">
         <div className="relative sm:col-span-6">
-          <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+          <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400 dark:text-slate-500" />
           <Input
             value={search}
             onChange={(e) => {

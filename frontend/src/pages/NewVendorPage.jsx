@@ -161,19 +161,21 @@ export function NewVendorPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">New Vendor Onboarding</h1>
-        <p className="mt-1 text-sm text-slate-500">
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+          New Vendor Onboarding
+        </h1>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
           Submit vendor company details, banking information, and supporting documents for automated
           verification.
         </p>
       </div>
 
       {/* Live Demo Scenario Bar */}
-      <Card className="border-blue-100 bg-blue-50/40">
+      <Card className="border-blue-200/80 bg-gradient-to-r from-blue-50/70 to-indigo-50/40 dark:border-blue-500/20 dark:from-blue-500/10 dark:to-indigo-500/5">
         <CardContent className="py-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-2 text-sm font-medium text-slate-800">
-              <Sparkles className="h-4 w-4 text-blue-600" />
+            <div className="flex items-center gap-2 text-sm font-medium text-slate-800 dark:text-slate-200">
+              <Sparkles className="h-4 w-4 text-blue-600 dark:text-blue-400" />
               <span>Quick Demo Presets:</span>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -194,7 +196,7 @@ export function NewVendorPage() {
       </Card>
 
       {submitError ? (
-        <div className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+        <div className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{submitError}</span>
         </div>
@@ -205,7 +207,7 @@ export function NewVendorPage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Building2 className="h-4 w-4 text-blue-600" />
+              <Building2 className="h-4 w-4 text-blue-600 dark:text-blue-400" />
               1. Company & Tax Identification
             </CardTitle>
             <CardDescription>Legal entity identity and country tax registration</CardDescription>
@@ -219,7 +221,9 @@ export function NewVendorPage() {
                 {...register('companyName')}
               />
               {errors.companyName ? (
-                <p className="text-xs text-red-600">{errors.companyName.message}</p>
+                <p className="text-xs text-red-600 dark:text-red-400">
+                  {errors.companyName.message}
+                </p>
               ) : null}
             </div>
 
@@ -233,7 +237,7 @@ export function NewVendorPage() {
                 ))}
               </Select>
               {errors.country ? (
-                <p className="text-xs text-red-600">{errors.country.message}</p>
+                <p className="text-xs text-red-600 dark:text-red-400">{errors.country.message}</p>
               ) : null}
             </div>
 
@@ -257,7 +261,7 @@ export function NewVendorPage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <UserCheck className="h-4 w-4 text-blue-600" />
+              <UserCheck className="h-4 w-4 text-blue-600 dark:text-blue-400" />
               2. Primary Contact
             </CardTitle>
             <CardDescription>Vendor representative for compliance follow-ups</CardDescription>
@@ -276,7 +280,9 @@ export function NewVendorPage() {
                 {...register('contactEmail')}
               />
               {errors.contactEmail ? (
-                <p className="text-xs text-red-600">{errors.contactEmail.message}</p>
+                <p className="text-xs text-red-600 dark:text-red-400">
+                  {errors.contactEmail.message}
+                </p>
               ) : null}
             </div>
           </CardContent>
@@ -286,7 +292,7 @@ export function NewVendorPage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Landmark className="h-4 w-4 text-blue-600" />
+              <Landmark className="h-4 w-4 text-blue-600 dark:text-blue-400" />
               3. Banking & Settlement Details
             </CardTitle>
             <CardDescription>
@@ -325,7 +331,7 @@ export function NewVendorPage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <FileUp className="h-4 w-4 text-blue-600" />
+              <FileUp className="h-4 w-4 text-blue-600 dark:text-blue-400" />
               4. Required Documents & File Uploads
             </CardTitle>
             <CardDescription>
@@ -339,24 +345,28 @@ export function NewVendorPage() {
                 {DOC_CHECKLIST.map((docType) => (
                   <label
                     key={docType}
-                    className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 px-3.5 py-2.5 text-sm hover:bg-slate-50"
+                    className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 px-3.5 py-2.5 text-sm transition-colors hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-950/50 dark:hover:bg-slate-800/60"
                   >
                     <input
                       type="checkbox"
                       checked={requiredDocuments.includes(docType)}
                       onChange={() => toggleRequiredDoc(docType)}
-                      className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                      className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 dark:border-slate-700 dark:bg-slate-900"
                     />
-                    <span className="text-slate-700">{DOCUMENT_TYPE_LABELS[docType]}</span>
+                    <span className="text-slate-700 dark:text-slate-200">
+                      {DOCUMENT_TYPE_LABELS[docType]}
+                    </span>
                   </label>
                 ))}
               </div>
               {errors.requiredDocuments ? (
-                <p className="mt-1.5 text-xs text-red-600">{errors.requiredDocuments.message}</p>
+                <p className="mt-1.5 text-xs text-red-600 dark:text-red-400">
+                  {errors.requiredDocuments.message}
+                </p>
               ) : null}
             </div>
 
-            <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50/70 p-4">
+            <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-4 dark:border-slate-700 dark:bg-slate-950/50">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
                 <div className="flex-1 space-y-1.5">
                   <Label htmlFor="docTypeSelect">Document Category</Label>
@@ -384,15 +394,17 @@ export function NewVendorPage() {
               </div>
 
               {stagedFiles.length > 0 ? (
-                <ul className="mt-4 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
+                <ul className="mt-4 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
                   {stagedFiles.map((item) => (
                     <li
                       key={item.id}
                       className="flex items-center justify-between px-3.5 py-2.5 text-sm"
                     >
                       <div>
-                        <p className="font-medium text-slate-900">{item.file.name}</p>
-                        <p className="text-xs text-slate-500">
+                        <p className="font-medium text-slate-900 dark:text-slate-100">
+                          {item.file.name}
+                        </p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
                           {DOCUMENT_TYPE_LABELS[item.documentType]} •{' '}
                           {(item.file.size / 1024).toFixed(1)} KB
                         </p>
@@ -400,7 +412,7 @@ export function NewVendorPage() {
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="text-red-600 hover:bg-red-50"
+                        className="text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/15"
                         onClick={() => removeStagedFile(item.id)}
                       >
                         <Trash2 className="h-4 w-4" />
@@ -415,7 +427,9 @@ export function NewVendorPage() {
 
         <div className="flex flex-col-reverse items-stretch justify-end gap-3 sm:flex-row sm:items-center">
           {submitStep ? (
-            <span className="text-sm font-medium text-blue-600">{submitStep}</span>
+            <span className="text-sm font-medium text-blue-600 dark:text-blue-400">
+              {submitStep}
+            </span>
           ) : null}
           <Button
             variant="outline"

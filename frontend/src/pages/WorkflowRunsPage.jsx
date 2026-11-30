@@ -16,15 +16,21 @@ export function WorkflowRunsPage() {
     {
       key: 'id',
       header: 'Run ID',
-      render: (row) => <span className="font-mono text-xs text-slate-700">#{row.id.slice(-8)}</span>,
+      render: (row) => (
+        <span className="font-mono text-xs text-slate-700 dark:text-slate-300">
+          #{row.id.slice(-8)}
+        </span>
+      ),
     },
     {
       key: 'vendor',
       header: 'Vendor',
       render: (row) => (
         <div>
-          <p className="font-medium text-slate-900">{row.vendor?.companyName || 'Vendor'}</p>
-          <p className="text-xs text-slate-500">{row.vendor?.country || ''}</p>
+          <p className="font-medium text-slate-900 dark:text-slate-100">
+            {row.vendor?.companyName || 'Vendor'}
+          </p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">{row.vendor?.country || ''}</p>
         </div>
       ),
     },
@@ -41,15 +47,19 @@ export function WorkflowRunsPage() {
     {
       key: 'startedAt',
       header: 'Started At',
-      render: (row) => <span className="text-slate-600">{formatDateTime(row.startedAt)}</span>,
+      render: (row) => (
+        <span className="text-slate-600 dark:text-slate-300">{formatDateTime(row.startedAt)}</span>
+      ),
     },
   ];
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Workflow Runs</h1>
-        <p className="mt-1 text-sm text-slate-500">
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+          Workflow Runs
+        </h1>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
           Inspect stage-by-stage backend execution history for every vendor onboarding run.
         </p>
       </div>
